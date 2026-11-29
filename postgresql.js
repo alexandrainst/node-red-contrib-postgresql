@@ -239,7 +239,7 @@ module.exports = function (RED) {
 				}
 			} else {
 				const partsId = Math.random();
-½				// node.query takes precedence; msg.query is only used when node.query is empty.
+				// node.query takes precedence; msg.query is only used when node.query is empty.
 				// When the node query is set, the outgoing msg.query is replaced by it (raw, not rendered);
 				// when it is empty, msg.query is left unaltered.
 				let query = msg.query;
