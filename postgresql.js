@@ -239,10 +239,12 @@ module.exports = function (RED) {
 				}
 			} else {
 				const partsId = Math.random();
-				// node.query takes precedence; msg.query is only used when node.query is empty
-				let query = node.query && node.query.trim() ? Mustache.render(node.query, { msg }) : msg.query;
+½				// node.query takes precedence; msg.query is only used when node.query is empty.
+				// When the node query is set, the outgoing msg.query is replaced by it (raw, not rendered);
+				// when it is empty, msg.query is left unaltered.
+				let query = msg.query;
 				if (node.query && node.query.trim()) {
-					// Node SQL replaces msg.query (raw, not rendered); otherwise msg.query is left unaltered
+					query = Mustache.render(node.query, { msg });
 					msg.query = node.query;
 				}
 
