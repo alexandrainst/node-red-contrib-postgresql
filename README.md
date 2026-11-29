@@ -73,7 +73,8 @@ SELECT * FROM table WHERE id = '{{{ msg.id }}}';
 
 ### Dynamic SQL queries
 
-As an alternative to using the query template above, this node also accepts an SQL query via the `msg.query` parameter.
+As an alternative to using the query template above, this node also accepts an SQL query via the `msg.query` parameter, which is only used when the query configured in the node is empty.
+When the node query is set, the outgoing `msg.query` is replaced by the configured query (the raw template, not Mustache-rendered); when it is empty, `msg.query` is passed through unaltered.
 
 ### Parameterized query (numeric)
 

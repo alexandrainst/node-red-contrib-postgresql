@@ -239,7 +239,14 @@ module.exports = function (RED) {
 				}
 			} else {
 				const partsId = Math.random();
-				let query = msg.query ? msg.query : Mustache.render(node.query, { msg });
+				// node.query takes precedence; msg.query is only used when node.query is empty.
+				// When the node query is set, the outgoing msg.query is replaced by it (raw, not rendered);
+				// when it is empty, msg.query is left unaltered.
+				let query = msg.query;
+				if (node.query && node.query.trim()) {
+					query = Mustache.render(node.query, { msg });
+					msg.query = node.query;
+				}
 
 				let client = null;
 
