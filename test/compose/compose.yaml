@@ -22,8 +22,11 @@ services:
       PGHOST: postgres
       PGPORT: "5432"
       PGDATABASE: node_red_test
-      PGUSER: node_red_test
-      PGPASSWORD: ${TEST_PGPASSWORD:-node_red_test}
+      # Deliberately not PGUSER/PGPASSWORD: those would let pg fall back on its own
+      # and mask a failed user/password resolution by the node.
+      # The names below are referenced by the test flow as legacy env-sourced user/password keys.
+      TEST_DB_USER: node_red_test
+      TEST_DB_PASSWORD: node_red_test
       TZ: UTC
       FLOWS: project/flows.json
     depends_on:
