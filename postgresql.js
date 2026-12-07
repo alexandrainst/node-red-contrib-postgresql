@@ -73,67 +73,87 @@ module.exports = function (RED) {
 		node.connectionTimeout = n.connectionTimeout;
 		node.connectionTimeoutFieldType = n.connectionTimeoutFieldType;
 
-		// --- Resolve user and password ---
-		// Supports three sources: credentials (default), env/global variables, and legacy flows.json values.
-		// 'str' is a legacy compatibility value produced by pre-0.16.0 versions; the editor now writes 'cred'.
+		// --- Resolve user and password values ---
+		// Sources, in priority order: the encrypted credential store (default), then
+		// flows.json compatibility values: the 0.16.x "userEnv"/"passwordEnv" variable
+		// names and the pre-0.16.0 plain "user"/"password" keys.
 		const userFieldType = n.userFieldType || 'str';
 		const passwordFieldType = n.passwordFieldType || 'str';
-		const hasLegacyPlaintext = !!(n.user || n.password);
-
-		let user, password;
+		const storedCreds = node.credentials || {};
+		const credsToSave = Object.assign({}, storedCreds);
 		let migrated = false;
 
-		if (userFieldType === 'env' || userFieldType === 'global') {
-			user = getField(node, userFieldType, n.userEnv || n.user);
-		} else if (node.credentials && node.credentials.user) {
-			user = node.credentials.user;
-		} else if (n.user) {
-			// Legacy: plain-text user found in flows.json, migrate to credentials
-			user = (userFieldType === 'str' || userFieldType === 'cred') ? n.user : getField(node, userFieldType, n.user);
-			migrated = true;
+		let user;
+		let password;
+
+		// Copy the variable name used by env/global sourced fields into the credential store
+		function migrateEnvNameIntoCreds(fieldType, flowKeys, credKey) {
+			if (fieldType !== 'env' && fieldType !== 'global') {
+				return;
+			}
+			if (storedCreds[credKey]) {
+				// Already stored, the credential value takes precedence
+				return;
+			}
+			for (const flowKey of flowKeys) {
+				if (n[flowKey]) {
+					credsToSave[credKey] = n[flowKey];
+					migrated = true;
+					return;
+				}
+			}
 		}
 
-		if (passwordFieldType === 'env' || passwordFieldType === 'global') {
-			password = getField(node, passwordFieldType, n.passwordEnv || n.password);
-		} else if (node.credentials && node.credentials.password) {
-			password = node.credentials.password;
-		} else if (n.password) {
-			// Legacy: plain-text password found in flows.json, migrate to credentials
-			password = (passwordFieldType === 'str' || passwordFieldType === 'cred') ? n.password : getField(node, passwordFieldType, n.password);
+		migrateEnvNameIntoCreds(userFieldType, ['userEnv', 'user'], 'userEnv');
+		migrateEnvNameIntoCreds(passwordFieldType, ['passwordEnv', 'password'], 'passwordEnv');
+
+		// Copy legacy plain text values ('str' fields from pre-0.16.0 flows)
+		if (!storedCreds.user && n.user && userFieldType !== 'env' && userFieldType !== 'global') {
+			credsToSave.user = (userFieldType === 'str' || userFieldType === 'cred') ? n.user : getField(node, userFieldType, n.user);
+			migrated = true;
+		}
+		if (!storedCreds.password && n.password && passwordFieldType !== 'env' && passwordFieldType !== 'global') {
+			credsToSave.password = (passwordFieldType === 'str' || passwordFieldType === 'cred') ? n.password : getField(node, passwordFieldType, n.password);
 			migrated = true;
 		}
 
 		if (migrated) {
-			if (!node.credentials) {
-				node.credentials = {};
-			}
-			if (user) {
-				node.credentials.user = user;
-			}
-			if (password) {
-				node.credentials.password = password;
-			}
+			const migratedKeys = Object.keys(credsToSave).filter((key) => !(key in storedCreds));
 			const nodeLabel = n.name || node.id;
 			if (typeof RED.nodes.addCredentials === 'function') {	// Not guaranteed to exist
 				try {
-					RED.nodes.addCredentials(node.id, node.credentials);
+					RED.nodes.addCredentials(node.id, credsToSave);
+					node.credentials = credsToSave;
+					node.warn('PostgreSQL config "' + nodeLabel + '": legacy user/password values (' + migratedKeys.join(', ') +
+						') were found in flows.json and copied into the encrypted Node-RED credential store. ' +
+						'A deploy removes them from flows.json, no manual action is required.');
 				} catch (err) {
-					node.warn('PostgreSQL config "' + nodeLabel + '": failed to persist migrated credentials. (' +
-						(err && err.message ? err.message : err) + '). ' +
-						'Open the config node and re-deploy to store them as credentials.');
+					node.warn('PostgreSQL config "' + nodeLabel + '": failed to persist migrated credentials (' +
+						(err && err.message ? err.message : err) + '). Open the config node and re-deploy to store them as credentials.');
 				}
 			} else {
 				node.warn('PostgreSQL config "' + nodeLabel + '": cannot migrate user/password ' +
 					'because RED.nodes.addCredentials is unavailable in this Node-RED version. ' +
-					'Open the config node, re-enter the user/password, and deploy to store them as credentials.');
+					'Open the config node, re-enter the values, and deploy to store them as credentials.');
 			}
 		}
 
-		// Warn on every start while plain-text values are still present in flows.json,
-		// so the user is not silently left in an insecure state after the first migration.
-		if (hasLegacyPlaintext) {
-			node.warn('PostgreSQL config "' + (n.name || node.id) + '": plain-text user/password still present in flows.json. ' +
-				'Open the config node, click Done, then Deploy to remove them.');
+		// --- Compute the effective connection values ---
+		// Credentials take precedence over any leftover flows.json compatibility values.
+		if (userFieldType === 'env' || userFieldType === 'global') {
+			user = getField(node, userFieldType, (node.credentials && node.credentials.userEnv) || n.userEnv || n.user);
+		} else if (node.credentials && node.credentials.user) {
+			user = node.credentials.user;
+		} else if (n.user) {
+			user = (userFieldType === 'str' || userFieldType === 'cred') ? n.user : getField(node, userFieldType, n.user);
+		}
+
+		if (passwordFieldType === 'env' || passwordFieldType === 'global') {
+			password = getField(node, passwordFieldType, (node.credentials && node.credentials.passwordEnv) || n.passwordEnv || n.password);
+		} else if (node.credentials && node.credentials.password) {
+			password = node.credentials.password;
+		} else if (n.password) {
+			password = (passwordFieldType === 'str' || passwordFieldType === 'cred') ? n.password : getField(node, passwordFieldType, n.password);
 		}
 
 		// Store user on node for label display
@@ -160,6 +180,10 @@ module.exports = function (RED) {
 		credentials: {
 			user: { type: 'text' },
 			password: { type: 'password' },
+			// Variable names for env/global sourced user/password values,
+			// kept as credentials so deploys cannot drop them (flows.json keys were wiped)
+			userEnv: { type: 'text' },
+			passwordEnv: { type: 'text' },
 		},
 	});
 

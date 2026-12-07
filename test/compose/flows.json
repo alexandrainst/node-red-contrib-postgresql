@@ -27,7 +27,9 @@
         "connectionTimeout": "10000",
         "connectionTimeoutFieldType": "num",
         "userFieldType": "env",
-        "passwordFieldType": "env"
+        "user": "TEST_DB_USER",
+        "passwordFieldType": "env",
+        "password": "TEST_DB_PASSWORD"
     },
     {
         "id": "manual-trigger",
