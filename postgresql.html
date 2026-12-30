@@ -166,19 +166,20 @@
 			userFieldType: {
 				value: 'cred',
 			},
-			userEnv: {
-				value: '',
-			},
 			passwordFieldType: {
 				value: 'cred',
-			},
-			passwordEnv: {
-				value: '',
 			},
 		},
 		credentials: {
 			user: { type: 'text' },
 			password: { type: 'password' },
+			// Variable names used by env/global sourced user/password values are kept
+			// in the encrypted credential store: flows.json properties outside
+			// "defaults" are silently dropped on deploy, and these names were wiped
+			// exactly that way in the 0.16.0-0.16.2 releases (see the runtime
+			// migration for the 0.15.x upgrade paths).
+			userEnv: { type: 'text' },
+			passwordEnv: { type: 'text' },
 		},
 		label: function () {
 			const user = (this.credentials && this.credentials.user) || this.user || '';
@@ -256,13 +257,14 @@
 				}
 				$select.val(currentType);
 
-				// Pre-fill env/global input from legacy defaults or saved env value
-				const envVal = node[fieldName + 'Env'] || '';
+				// Pre-fill env/global input from legacy flows.json values.
+				// The credential store holds the variable name when it was already
+				// migrated; it takes precedence and must not be overwritten.
 				if (currentType === 'env' || currentType === 'global') {
-					// If migrating from legacy, the var name was in node.user/node.password
-					$envInput.val(envVal || node[fieldName] || '');
-				} else {
-					$envInput.val(envVal);
+					const flowVal = node[fieldName + 'Env'] || node[fieldName] || '';
+					if (!$envInput.val() && flowVal) {
+						$envInput.val(flowVal);
+					}
 				}
 
 				$select.on('change', toggle);
@@ -293,26 +295,6 @@
 				types: ['num', 'global'],
 				typeField: $('#node-config-input-connectionTimeoutFieldType'),
 			});
-		},
-		oneditsave: function () {
-			// Sync env/global values to their stored properties
-			const userType = $('#node-config-input-userFieldType').val();
-			const passwordType = $('#node-config-input-passwordFieldType').val();
-
-			if (userType !== 'cred') {
-				this.userEnv = $('#node-config-input-userEnv').val();
-				// Clear credential input so stale value isn't saved
-				$('#node-config-input-user').val('');
-			} else {
-				this.userEnv = '';
-			}
-
-			if (passwordType !== 'cred') {
-				this.passwordEnv = $('#node-config-input-passwordEnv').val();
-				$('#node-config-input-password').val('');
-			} else {
-				this.passwordEnv = '';
-			}
 		},
 	});
 </script>

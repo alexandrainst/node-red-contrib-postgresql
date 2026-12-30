@@ -63,7 +63,7 @@
 		"markdownlint_fix": "markdownlint-cli2 --fix",
 		"fix": "npm run eslint_fix && npm run markdownlint_fix",
 		"pretest": "npm run eslint && npm run markdownlint",
-		"test:only": "node test/node-postgres-named.test.js && node test/postgresql-node.test.js",
+		"test:only": "node test/run-all.js",
 		"test": "npm run test:only",
 		"precompose:up": "mkdir -p node_modules",
 		"compose:up": "docker compose -f test/compose/compose.yaml up --detach --pull always",

@@ -27,17 +27,24 @@ Use the dropdown next to each field in the *Security* tab to choose the source:
 | **env variable** | the variable name, e.g. `PG_USER` | resolved at deploy from OS environment variables |
 | **global** | the global context key | read from `global.get(key)` at deploy |
 
+The variable names entered for env/global sources are stored in the encrypted
+credential file too, not in `flows.json` (see the migration note below).
+
 All other connection fields (host, port, database, SSL, etc.) continue to support
 the same `str` / `env` / `global` typed-input options as before.
 
 ### Upgrading from versions before 0.16.0
 
-Earlier versions stored user and password as plain text in `flows.json`.
-On first start after upgrading, the node **automatically copies** those values into encrypted credentials
-and logs a warning. To finish the migration and remove the plain-text values from `flows.json`,
-**open the config node, click Done, then Deploy**. The warning will keep appearing on every restart until you do so.
+Earlier versions stored user and password as plain text in `flows.json`, and
+env/global variable names as ordinary `flows.json` properties (`user`, `password`,
+`userEnv`, `passwordEnv`).
 
-No manual editing of `flows.json` is required.
+On first start after upgrading, the node **automatically copies** those values
+into encrypted credentials and logs a warning. This applies to:
+
+* plain-text `user`/`password` values,
+* variable names of `env`/`global` sourced user/password fields.
+
 
 ### Security notes
 
